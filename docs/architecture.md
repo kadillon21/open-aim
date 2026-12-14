@@ -45,6 +45,8 @@
 | `shooting-error.js` | The shooting error graph on the results screen |
 | `translations.js`, `english-fixes.js` | Proper English for the interface |
 | `test-maps.mjs` | Smoke test: loads several maps in a running app and reports errors |
+| `video-settings.js` | Extra rows in Settings > Video: frame limit, anti-aliasing, Potato graphics, sky, map culling, Visual style |
+| `site/local/valorant-visuals.mjs` | The Visual style setting. Classic leaves the game as it is; Enhanced adds stylized shading on the map's baked lighting, ambient occlusion, distance haze and a fuller light rig for bots. `tools/patch-valorant-visuals.cjs` hooks it into the game script; `scripts/test-valorant-visuals.mjs` tests it |
 
 ## Where player data lives
 

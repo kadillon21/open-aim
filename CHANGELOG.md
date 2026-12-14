@@ -2,6 +2,12 @@
 
 All notable changes to openVaim (formerly AimTrainer). Newest first.
 
+## [Unreleased]
+
+### Video
+- New Settings > Video > Visual style: Classic (Flat), Enhanced, or Enhanced + High AO. Enhanced adds soft contact shadows in corners, doorways and around boxes, a light distance haze with its own colour on each map, and stylized shading and sheen on VALORANT maps. Bots get a warm bounce light from the ground and a cool rim light. It applies right away, also during a round.
+- With nothing picked, PCs with a dedicated graphics card start on Enhanced and integrated graphics start on Classic. Potato graphics always uses Classic.
+
 ## [1.4.3] - 2026-11-21
 
 A hotfix for the VCT Sigil knife and two Creator fixes, plus a better Korean translation.

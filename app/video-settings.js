@@ -13,6 +13,18 @@
  const potatoKey='aim-potato-v1',potatoPrevKey='aim-potato-prev-v1',potatoByPresetKey='aim-potato-by-preset-v1',cullKey='aim-map-culling-v1',uiKey='es-ui-mode';
  const lsGet=key=>{try{return localStorage.getItem(key)}catch{return null}},lsSet=(key,value)=>{try{value==null?localStorage.removeItem(key):localStorage.setItem(key,value)}catch{}};
  const potatoIsOn=()=>lsGet(potatoKey)==='on';
+ // valorant-visuals-v1: live tuning of the Enhanced look from the DevTools console (Ctrl+Shift+I).
+ //   __aimVisualTune({aoIntensity:1.4,fogDensity:.006})   change numbers (limits: TUNING_LIMITS in valorant-visuals.mjs)
+ //   __aimVisualTune({view:'ao'})                         show only the ambient occlusion; {view:'final'} goes back
+ //   __aimVisualTune(null)                                back to the built-in look;  __aimVisualTune() shows what is saved
+ const visualKey='aim-visual-style-v1',visualActiveKey='aim-visual-style-active-v1',visualTuningKey='aim-visual-tuning-v1',visualEvent='aim-visual-style-change';
+ window.__aimVisualTune=patch=>{
+  let saved={};try{const parsed=JSON.parse(lsGet(visualTuningKey)||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))saved=parsed;}catch{}
+  if(patch===undefined)return saved;
+  const next=patch===null?{}:{...saved,...patch};
+  // Always a value, never a removed key: the game thread hears about a removed key only after the event.
+  lsSet(visualTuningKey,JSON.stringify(next));window.dispatchEvent(new Event(visualEvent));return next;
+ };
  function setUiMode(mode){lsSet(uiKey,mode);document.documentElement.dataset.esUi=mode;for(const b of document.querySelectorAll('.es-ui-mode button')){const on=b.dataset.mode===mode;b.classList.toggle('is-active',on);b.setAttribute('aria-checked',String(on));}}
  function setPotato(on,{byPreset=false}={}){
   const video=window.__aimVideoSettings;
@@ -95,6 +107,17 @@
   function renderSky(){let value='autumn';try{value=localStorage.getItem(skyStorageKey)||'autumn';}catch{}for(const button of skyRow.querySelectorAll('button')){const isActive=button.dataset.sky===value;button.classList.toggle('is-active',isActive);button.setAttribute('aria-checked',String(isActive));}}
   for(const [value,label]of [['original','Original'],['autumn','Autumn Field']]){const button=document.createElement('button');button.type='button';button.role='radio';button.dataset.sky=value;button.textContent=label;button.onclick=()=>{try{localStorage.setItem(skyStorageKey,value);}catch{}window.dispatchEvent(new Event('aim-sky-change'));renderSky();};skyRow.lastElementChild.append(button);}
   for(const element of [skyRow,...skyRow.querySelectorAll('*')])for(const attr of scopeAttributes)element.setAttribute(attr,'');
+  // valorant-visuals-v1 (Dec 2026): Visual style (site/local/valorant-visuals.mjs). Saved as 'aim-visual-style-v1' =
+  // 'classic' | 'enhanced' | 'enhanced-high'. Nothing saved: the game picks by GPU and reports its pick in
+  // 'aim-visual-style-active-v1'. Applies right away, also during a round. Potato graphics always means Classic.
+  const visualRow=document.createElement('div');visualRow.className='hall-field hall-choice aim-visual-style-row';visualRow.dataset.setting='visualStyle';
+  visualRow.innerHTML='<span class="hall-field-text"><span class="hall-field-head"><b>Visual style</b></span><small>Enhanced adds contact shadows in corners, distance haze and stylized lighting on VALORANT maps. High AO is sharper and costs more FPS. Applies right away.</small><small class="aim-visual-note" hidden style="color:#fbbf24">Potato graphics keeps this on Classic.</small></span><div class="hall-choice-options" role="radiogroup" aria-label="Visual style"></div>';
+  const visualStyles=['classic','enhanced','enhanced-high'];
+  function readVisualStyle(){if(potatoIsOn())return 'classic';const saved=lsGet(visualKey);if(visualStyles.includes(saved))return saved;const active=lsGet(visualActiveKey);return visualStyles.includes(active)?active:'enhanced';}
+  function renderVisual(){const value=readVisualStyle();for(const button of visualRow.querySelectorAll('button')){const isActive=button.dataset.visual===value;button.classList.toggle('is-active',isActive);button.setAttribute('aria-checked',String(isActive));}visualRow.querySelector('.aim-visual-note').hidden=!potatoIsOn();}
+  for(const [value,label]of [['classic','Classic (Flat)'],['enhanced','Enhanced'],['enhanced-high','Enhanced + High AO']]){const button=document.createElement('button');button.type='button';button.role='radio';button.dataset.visual=value;button.textContent=label;button.onclick=()=>{lsSet(visualKey,value);window.dispatchEvent(new Event(visualEvent));renderVisual();};visualRow.lastElementChild.append(button);}
+  for(const element of [visualRow,...visualRow.querySelectorAll('*')])for(const attr of scopeAttributes)element.setAttribute(attr,'');
+  const onVisualChange=()=>{if(!visualRow.isConnected){removeEventListener(visualEvent,onVisualChange);return;}renderVisual();};addEventListener(visualEvent,onVisualChange);renderVisual();
   // Map culling (Worker Test): skip drawing map pieces outside the view. On by default; threaded-game-bridge.mjs applies it.
   const cullRow=document.createElement('div');cullRow.className='hall-field hall-choice aim-cull-row';cullRow.dataset.setting='mapCulling';
   cullRow.innerHTML='<span class="hall-field-text"><span class="aim-cull-warn" style="display:flex;align-items:center;gap:7px;color:#fbbf24;font-size:12px;font-weight:600;margin-bottom:4px"><i style="flex:none;width:15px;height:15px;border-radius:50%;background:#fbbf24;color:#111;font-style:normal;font-weight:800;font-size:11px;line-height:15px;text-align:center">!</i>Far objects may pop in on very fast flicks.</span><span class="hall-field-head"><b>Map culling</b></span><small>Skips drawing what is out of view. More FPS, mostly on low-end PCs.</small></span><div class="hall-choice-options" role="radiogroup" aria-label="Map culling"></div>';
@@ -117,8 +140,8 @@
   function renderPotato(){const on=potatoIsOn();for(const button of potatoRow.querySelectorAll('button')){const isActive=(button.dataset.potato==='on')===on;button.classList.toggle('is-active',isActive);button.setAttribute('aria-checked',String(isActive));}potatoRow.querySelector('.aim-potato-note').hidden=on===potatoAtOpen;}
   for(const [value,label]of [['on','On'],['off','Off']]){const button=document.createElement('button');button.type='button';button.role='radio';button.dataset.potato=value;button.textContent=label;button.onclick=()=>{if((value==='on')!==potatoIsOn())setPotato(value==='on');else if(value==='on')lsSet(potatoByPresetKey,null);};potatoRow.lastElementChild.append(button);}
   for(const element of [potatoRow,...potatoRow.querySelectorAll('*')])for(const attr of scopeAttributes)element.setAttribute(attr,'');
-  const onPotatoChange=()=>{if(!potatoRow.isConnected){removeEventListener('aim-potato-change',onPotatoChange);return;}renderPotato();renderAntiAliasing();};addEventListener('aim-potato-change',onPotatoChange);renderPotato();
-  renderSky();anchor.before(potatoRow,skyRow,cullRow,smoothRow,antiAliasingRow,frameControls);const nativeMeter=parent.querySelector('[data-setting="showPerformance"]');(nativeMeter||anchor).before(frameMeterRow);
+  const onPotatoChange=()=>{if(!potatoRow.isConnected){removeEventListener('aim-potato-change',onPotatoChange);return;}renderPotato();renderAntiAliasing();renderVisual();};addEventListener('aim-potato-change',onPotatoChange);renderPotato();
+  renderSky();anchor.before(potatoRow,visualRow,skyRow,cullRow,smoothRow,antiAliasingRow,frameControls);const nativeMeter=parent.querySelector('[data-setting="showPerformance"]');(nativeMeter||anchor).before(frameMeterRow);
   let section=frameControls.previousElementSibling;while(section&&!section.matches('.hall-dialog-section'))section=section.previousElementSibling;
   if(section){const note=document.createElement('small');note.className='aim-video-local';note.textContent='Video settings are saved on this PC.';section.after(note);}
   const refreshOnChange=()=>{if(frameControls.isConnected)renderFrameControls();else{removeEventListener('aim-video-settings-change',refreshOnChange);removeEventListener('aim-frame-meter-change',refreshOnChange)}};
